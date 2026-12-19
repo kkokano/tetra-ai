@@ -1,0 +1,109 @@
+# 音声アシスタント「むぎ」の設定例
+#
+# このファイルを config.toml という名前でコピーし、変えたい項目だけ編集してください。
+# 書かなかった項目はデフォルト値になります（この例の値はすべてデフォルト値です）。
+# 文字コードは UTF-8 で保存してください。
+
+[assistant]
+# 画面に表示する名前（AI自身の名乗りは system_prompt で決まります）
+name = "むぎ"
+# 覚えておく会話の往復数。0にすると毎回忘れます
+history_turns = 10
+# AIへの基本指示。変えたいときだけ、先頭の # を外して書き換えてください
+# system_prompt = """
+# あなたは「むぎ」という名前の日本語の音声アシスタントです。
+# 短く、話し言葉で答えてください。
+# """
+
+[ollama]
+# OllamaのURL
+url = "http://localhost:11434"
+# 使うモデル。ツール呼び出しに対応したものを選んでください（例: qwen3:8b、gpt-oss:20b）
+model = "qwen3:14b"
+# 応答を待つ最大秒数。初回はモデルの読み込みで時間がかかります
+timeout_seconds = 180
+# 1つの質問でツールを使える最大の繰り返し回数
+max_tool_rounds = 5
+# 回答のばらつき。0に近いほど毎回同じような答えになります
+temperature = 0.6
+# 一度に扱える文章量（トークン）。大きくするとVRAMを多く使います
+num_ctx = 8192
+# trueにすると、じっくり考えてから答えます（遅くなります）
+think = false
+# 最後の応答からモデルをVRAMに残しておく時間
+keep_alive = "30m"
+
+[audio]
+# マイクとスピーカー。""なら既定のデバイス。
+# 番号（例: 1）か名前の一部（例: "USB Microphone, MME"）で指定できます。
+# 一覧は uv run voice-assistant --list-devices で確認できます
+input_device = ""
+output_device = ""
+# この音量（0〜1）未満を無音とみなします。
+# 声を拾わないなら小さく（0.005など）、録音が終わらないなら大きく（0.02など）します
+silence_threshold = 0.01
+# この秒数だけ無音が続いたら録音を終えます
+silence_seconds = 1.2
+# この秒数たっても話し始めなければ、録音をやめて待機に戻ります
+start_timeout_seconds = 6.0
+# 録音の最大秒数
+max_seconds = 20.0
+# 録音を始めるときに合図の音を鳴らすか
+beep = true
+
+[wakeword]
+# openWakeWordの既製モデル名（hey_jarvis、alexa、hey_mycroft など）、
+# または自作した .onnx ファイルのパス（例: "models/hey_mugi.onnx"）
+model = "hey_jarvis"
+# 検出のしきい値（0より大きく1以下）。誤反応が多ければ上げ、反応しにくければ下げます
+threshold = 0.5
+
+[stt]
+# 音声の言語。""なら自動判定
+language = "ja"
+# "cuda"（GPU）か "cpu"。cudaで動かせないときは自動でCPUに切り替わります
+device = "cuda"
+# GPUで使うモデルと計算精度
+model = "large-v3-turbo"
+compute_type = "float16"
+# CPUで使うモデルと計算精度（tiny、base、small、medium の順に正確で遅くなります）
+cpu_model = "small"
+cpu_compute_type = "int8"
+
+[tts]
+# "edge-tts"（準備不要。回答の文章がMicrosoftのサーバーに送られます）か
+# "voicevox"（PC内で合成。VOICEVOXの起動が必要です）
+engine = "edge-tts"
+# edge-ttsの声。男性の声は "ja-JP-KeitaNeural"
+edge_voice = "ja-JP-NanamiNeural"
+# edge-ttsの話す速さ（例: "+20%"、"-10%"）
+edge_rate = "+0%"
+# VOICEVOXのURL
+voicevox_url = "http://localhost:50021"
+# VOICEVOXの声の番号。起動中に http://localhost:50021/speakers で確認できます
+voicevox_speaker = 3
+# VOICEVOXの話す速さ（1.0が標準）
+voicevox_speed = 1.0
+# engineがvoicevoxで失敗したとき、edge-tts（クラウド）を使ってよいか。
+# falseなら文章を外部に送らず、文字の表示だけにします
+allow_cloud_fallback = false
+# 音声合成を待つ最大秒数
+timeout_seconds = 30.0
+
+[tools]
+# 場所を言わずに天気を聞いたときの地域
+default_location = "東京"
+# ニュースのRSS（複数指定できます）
+news_feeds = ["https://news.web.nhk/n-data/conf/na/rss/cat0.xml"]
+# 1つのRSSから読む記事の数
+news_count = 5
+# Web検索で読む結果の数
+search_count = 5
+# TheSportsDBの無料キー（公開されている共通の値です）
+sportsdb_key = "123"
+# 各サービスの応答を待つ最大秒数
+timeout_seconds = 10.0
+
+[tray]
+# ウェイクワードで使うとき、タスクトレイに常駐するか
+enabled = true

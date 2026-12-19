@@ -1,0 +1,38 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+build/
+dist/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+
+# 個人用の設定
+config.toml
+.env
+
+# モデル
+models/
+*.onnx
+*.tflite
+*.gguf
+*.safetensors
+
+# 録音・音声ファイル
+recordings/
+*.wav
+*.mp3
+
+# ログ
+*.log
+
+# エディタ・OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
