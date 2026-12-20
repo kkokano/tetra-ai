@@ -1,0 +1,2 @@
+# WSLで動かすので、Windowsで取得しても改行をLFのままにする
+wsl/* text eol=lf

@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import io
 import threading
+import time
 from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
@@ -16,6 +17,7 @@ from .config import AudioConfig
 
 SAMPLE_RATE = 16000  # openWakeWord と Whisper が前提とするサンプリング周波数
 BLOCK_SIZE = 1280  # 80ミリ秒分。openWakeWord の推奨単位
+MAX_STALE_BLOCKS = 125  # 開いた直後に捨てる古い音の上限（10秒分）
 
 
 class AudioError(Exception):
@@ -93,6 +95,7 @@ class AudioIO:
                 blocksize=BLOCK_SIZE,
                 device=self._device(self.config.input_device),
             ) as stream:
+                self._skip_stale(stream)
                 while not stop.is_set():
                     data, _overflowed = stream.read(BLOCK_SIZE)
                     yield data[:, 0]
@@ -101,6 +104,20 @@ class AudioIO:
                 f"マイクを使えません: {e}\n"
                 "Windowsのマイク許可と、--list-devices で表示されるデバイスの設定を確認してください。"
             ) from e
+
+    @staticmethod
+    def _skip_stale(stream: Any) -> None:
+        """開く前の古い音を捨てる。
+
+        WSLでは、マイクを開き直すと数秒分の古い音がまとめて届くことがある。そのまま使うと、
+        録音がすぐ時間切れになったり、自分の読み上げを拾ったりする。
+        今の音なら1ブロック（80ミリ秒）ぶん待たされるので、待たずに届く間は古い音とみなす。
+        """
+        for _ in range(MAX_STALE_BLOCKS):
+            start = time.monotonic()
+            stream.read(BLOCK_SIZE)
+            if time.monotonic() - start >= BLOCK_SIZE / SAMPLE_RATE / 2:
+                return
 
     def record(self, stop: threading.Event) -> Any | None:
         """話し終わるまで録音し、float32（-1〜1）の配列を返す。声がなければNone。"""

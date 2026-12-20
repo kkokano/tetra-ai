@@ -1,0 +1,113 @@
+#!/bin/bash
+# 音声アシスタント「むぎ」をWSLで動かす。wsl/setup.sh が ~/.local/bin/mugi からこのファイルにつなぐ。
+#   mugi                 画面を見ながら、呼びかけを待つ
+#   mugi --text など     引数はそのまま voice-assistant に渡す
+#   mugi service         画面なしで常駐する（Windowsのスタートアップから使う）。落ちたら起動し直す
+#   mugi stop            常駐を止める（次にWindowsへサインインすると、また始まる）
+#   mugi autostart on    Windowsにサインインしたら自動で常駐させる。すぐに常駐も始める
+#   mugi autostart off   自動で常駐させるのをやめる（今の常駐は止まらない）
+#   mugi ollama pull 名前  むぎ用のOllamaにモデルを入れる（ollamaのほかの命令も使える）
+APP=$(dirname "$(dirname "$(readlink -f "$0")")")
+OLLAMA=~/.local/ollama/bin/ollama
+LOCK=~/.cache/mugi.lock
+PIDFILE=~/.cache/mugi-service.pid
+mkdir -p ~/.cache
+
+# Windows側で動くOllama（11434番）とぶつからないように、番号を変えている
+export OLLAMA_HOST=127.0.0.1:11435
+
+# むぎ用のOllamaが動いていなければ起動し、このコマンドが終わるときに止める
+start_ollama() {
+  curl -s -o /dev/null "http://$OLLAMA_HOST/api/version" && return
+  setsid "$OLLAMA" serve > ~/.cache/mugi-ollama.log 2>&1 9>&- &
+  OLLAMA_PID=$!
+  trap 'kill $OLLAMA_PID $KEEPER 2>/dev/null' EXIT
+  for _ in $(seq 30); do
+    curl -s -o /dev/null "http://$OLLAMA_HOST/api/version" && return
+    sleep 1
+  done
+  echo "Ollamaを起動できませんでした。~/.cache/mugi-ollama.log を確認してください。" >&2
+  return 1
+}
+
+# ほかのアプリが起動したOllamaを一緒に使っていると、途中で終わることがある。消えたら起動し直す
+keep_ollama() {
+  while sleep 10; do start_ollama; done
+}
+
+# スタートアップフォルダのショートカットを作る・消す。画面を出さないために conhost --headless を使う
+autostart() {
+  local link='$link = Join-Path ([Environment]::GetFolderPath("Startup")) "mugi.lnk"; '
+  case "$1" in
+  on)
+    powershell.exe -NoProfile -Command "$link"'
+      $s = (New-Object -ComObject WScript.Shell).CreateShortcut($link)
+      $s.TargetPath = "$env:SystemRoot\System32\conhost.exe"
+      $s.Arguments = "--headless wsl.exe -d '"$WSL_DISTRO_NAME"' -- bash -lc `"mugi service`""
+      $s.WorkingDirectory = $env:USERPROFILE
+      $s.Save()
+      explorer.exe $link' < /dev/null &&
+      echo "サインインすると自動で常駐するようにしました。今も常駐を始めています（準備に30秒ほどかかります）。"
+    ;;
+  off)
+    powershell.exe -NoProfile -Command "$link"'if (Test-Path $link) { Remove-Item $link }' < /dev/null &&
+      echo "自動で常駐するのをやめました。今の常駐を止めるには mugi stop を実行してください。"
+    ;;
+  *)
+    echo "mugi autostart on か mugi autostart off と入力してください。" >&2
+    return 1
+    ;;
+  esac
+}
+
+case "$1" in
+stop)
+  if [ -f "$PIDFILE" ] && kill "$(cat "$PIDFILE")" 2>/dev/null; then
+    echo "むぎの常駐を止めました。"
+  else
+    echo "むぎは常駐していません。"
+  fi
+  exit 0
+  ;;
+autostart)
+  autostart "$2"
+  exit
+  ;;
+ollama)
+  start_ollama || exit 1
+  shift
+  "$OLLAMA" "$@"
+  exit
+  ;;
+service)
+  exec 9> "$LOCK"
+  flock -n 9 || exit 0  # もう動いている
+  echo $$ > "$PIDFILE"
+  trap 'kill -- -$CHILD 2>/dev/null; rm -f "$PIDFILE"; exit 0' TERM INT HUP
+  while true; do
+    # 会話を残さないため、画面に出す内容は捨てて、エラーだけを記録する
+    mv -f ~/.cache/mugi-error.log ~/.cache/mugi-error.log.1 2>/dev/null  # 落ちた理由を残す
+    MUGI_SERVICE=1 setsid "$0" > /dev/null 2> ~/.cache/mugi-error.log < /dev/null 9>&- &
+    CHILD=$!
+    wait $CHILD
+    sleep 10 &
+    wait $!
+  done
+  ;;
+"")
+  if [ -z "$MUGI_SERVICE" ]; then
+    exec 9> "$LOCK"
+    flock -n 9 || { echo "むぎはもう常駐しています。そのまま話しかけてください（止めるときは mugi stop）。"; exit 0; }
+  fi
+  ;;
+esac
+
+cd "$APP" || exit 1
+trap 'kill $OLLAMA_PID $KEEPER 2>/dev/null' EXIT
+start_ollama || exit 1
+keep_ollama 2>/dev/null &
+KEEPER=$!
+
+# 文字起こしをGPUで動かすためのライブラリの場所
+LIBS=$(ls -d "$APP"/.venv/lib/python3.*/site-packages/nvidia/*/lib 2>/dev/null | paste -sd:)
+MUGI=1 LD_LIBRARY_PATH="$LIBS" .venv/bin/voice-assistant "$@"

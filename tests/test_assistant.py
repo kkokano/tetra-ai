@@ -9,11 +9,19 @@ from unittest.mock import Mock, patch
 from tests.helpers import FakeResponse
 from voice_assistant.__main__ import main
 from voice_assistant.assistant import Assistant
-from voice_assistant.audio import SilenceDetector
+from voice_assistant.audio import AudioIO, SilenceDetector
 from voice_assistant.config import AudioConfig, Config, TtsConfig
-from voice_assistant.ollama_client import OllamaError
+from voice_assistant.ollama_client import OllamaError, Reply
 from voice_assistant.tray import TrayUnavailable, Worker
-from voice_assistant.tts import Speaker, TtsError, to_speech_text
+from voice_assistant.tts import Speaker, TtsError, synthesize_edge, to_speech_text
+
+
+def reply(text, *tool_messages):
+    return Reply(text, [*tool_messages, {"role": "assistant", "content": text}])
+
+
+def contents(assistant):
+    return [m["content"] for turn in assistant.history for m in turn]
 
 
 def make_assistant():
@@ -22,7 +30,7 @@ def make_assistant():
     config.assistant.history_turns = 2
     llm = Mock()
     llm.check.return_value = None
-    llm.chat.side_effect = lambda messages, *_: f"答え{messages[-1]['content']}"
+    llm.chat.side_effect = lambda messages, *_: reply(f"答え{messages[-1]['content']}")
     return Assistant(
         config, llm=llm, audio=Mock(), stt=Mock(), speaker=Mock(), wakeword=Mock()
     )
@@ -42,7 +50,7 @@ class TextModeTest(unittest.TestCase):
         with patch("builtins.input", side_effect=["1", "", "2", "3", "終了"]):
             _, out = capture(assistant.run_text)
         self.assertIn("むぎ> 答え3", out)
-        self.assertEqual([m["content"] for m in assistant.history], ["2", "答え2", "3", "答え3"])
+        self.assertEqual(contents(assistant), ["2", "答え2", "3", "答え3"])
         sent = assistant.llm.chat.call_args.args[0]
         self.assertEqual(
             [m["role"] for m in sent],
@@ -52,11 +60,31 @@ class TextModeTest(unittest.TestCase):
 
     def test_error_keeps_conversation_going(self):
         assistant = make_assistant()
-        assistant.llm.chat.side_effect = [OllamaError("接続できません"), "はい"]
+        assistant.llm.chat.side_effect = [OllamaError("接続できません"), reply("はい")]
         with patch("builtins.input", side_effect=["1", "2", EOFError]):
             _, out = capture(assistant.run_text)
         self.assertIn("接続できません", out)
-        self.assertEqual([m["content"] for m in assistant.history], ["2", "はい"])
+        self.assertEqual(contents(assistant), ["2", "はい"])
+
+    def test_next_question_sees_tool_results(self):
+        """「じゃあ明日は？」に答えられるよう、前の質問のツールの結果も渡す。"""
+        assistant = make_assistant()
+        tool = {"role": "tool", "tool_name": "get_weather", "content": "明日は雨"}
+        assistant.llm.chat.side_effect = [reply("今日は晴れ", tool), reply("明日は雨です")]
+        assistant.ask("今日の天気は？")
+        assistant.ask("じゃあ明日は？")
+        self.assertIn(tool, assistant.llm.chat.call_args.args[0])
+
+    def test_forgets_old_turns_when_history_is_long(self):
+        assistant = make_assistant()
+        assistant.config.ollama.num_ctx = 100
+        assistant.llm.chat.side_effect = [reply("あ" * 40), reply("い" * 40)]
+        assistant.ask("1")
+        assistant.ask("2")
+        self.assertEqual(contents(assistant), ["2", "い" * 40])
+
+    def test_system_message_has_current_time(self):
+        self.assertRegex(make_assistant()._system_message()["content"], r"現在の日時は.+時\d+分です")
 
     def test_cli_end_to_end(self):
         """CLIからOllamaのツール呼び出しまでを、HTTPだけ差し替えて通す。"""
@@ -65,7 +93,7 @@ class TextModeTest(unittest.TestCase):
             FakeResponse({"message": {"role": "assistant", "content": "", "tool_calls": [call]}}),
             FakeResponse({"message": {"role": "assistant", "content": "今は昼です"}}),
         ]
-        tags = FakeResponse({"models": [{"name": "qwen3:14b"}]})
+        tags = FakeResponse({"models": [{"name": "gemma4:12b-it-qat"}]})
         with (
             patch("voice_assistant.ollama_client.requests.get", return_value=tags),
             patch("voice_assistant.ollama_client.requests.post", side_effect=replies) as post,
@@ -137,6 +165,16 @@ class SilenceDetectorTest(unittest.TestCase):
         self.assertLessEqual(count, 41)
 
 
+class StaleAudioTest(unittest.TestCase):
+    def test_skips_audio_that_arrives_without_waiting(self):
+        stream = Mock()
+        # 読み取りの前後の時刻。3回目だけ、今の音を待って0.08秒かかる
+        times = [0.0, 0.01, 0.01, 0.02, 0.02, 0.1]
+        with patch("voice_assistant.audio.time.monotonic", side_effect=times):
+            AudioIO._skip_stale(stream)
+        self.assertEqual(stream.read.call_count, 3)
+
+
 class TtsTest(unittest.TestCase):
     def speak(self, config, edge, voicevox):
         audio = Mock()
@@ -156,6 +194,19 @@ class TtsTest(unittest.TestCase):
         engines["edge-tts"].assert_not_called()
         allowed = TtsConfig(engine="voicevox", allow_cloud_fallback=True)
         self.assertTrue(self.speak(allowed, [b"mp3"], TtsError("x"))[0])
+
+    def test_edge_retries_when_connection_fails(self):
+        async def stream():
+            yield {"type": "audio", "data": b"mp3"}
+
+        works = Mock(stream=stream)
+        edge = Mock()
+        with patch.dict(sys.modules, {"edge_tts": edge}):
+            edge.Communicate.side_effect = [OSError("timeout"), works]
+            self.assertEqual(synthesize_edge("はい", TtsConfig()), b"mp3")
+            edge.Communicate.side_effect = OSError("timeout")
+            with self.assertRaisesRegex(TtsError, "timeout"):
+                synthesize_edge("はい", TtsConfig())
 
     def test_removes_symbols(self):
         text = to_speech_text(

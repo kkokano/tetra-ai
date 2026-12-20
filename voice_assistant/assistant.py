@@ -37,28 +37,44 @@ class Assistant:
         self.audio = audio or AudioIO(config.audio)
         self.stt = stt or SpeechToText(config.stt)
         self.speaker = speaker or Speaker(config.tts, self.audio)
-        self.wakeword = wakeword or WakewordDetector(config.wakeword)
-        self.history: list[dict[str, str]] = []  # userとassistantの発言が交互に並ぶ
+        self.wakeword = wakeword or WakewordDetector(config.wakeword, self.stt.transcribe_call)
+        self.history: list[list[dict[str, Any]]] = []  # 1往復（質問、ツールの記録、回答）ごとに並ぶ
 
     # ------------------------------------------------------------ 会話
 
     def ask(self, text: str) -> str:
         """質問に答え、会話履歴に残す。失敗した質問は履歴に残さない。"""
         question = {"role": "user", "content": text}
-        answer = self.llm.chat(
-            [self._system_message(), *self.history, question], self.toolbox, self._show_tool
+        past = [message for turn in self.history for message in turn]
+        reply = self.llm.chat(
+            [self._system_message(), *past, question], self.toolbox, self._show_tool
         )
-        self.history += [question, {"role": "assistant", "content": answer}]
-        keep = max(self.config.assistant.history_turns, 0) * 2
-        self.history = self.history[-keep:] if keep else []
-        return answer
+        # ツールの記録も残す。質問と回答だけを残すと、モデルが「ツールなしで答えた会話」を
+        # まねて、次から調べずに答えてしまう。「じゃあ明日は？」に答える材料も消える
+        self.history.append([question, *reply.messages])
+        self._trim_history()
+        return reply.text
+
+    def _trim_history(self) -> None:
+        """古い往復から忘れる。長い検索結果でモデルの文章量の上限を超えないようにする。"""
+        turns = max(self.config.assistant.history_turns, 0)
+        self.history = self.history[-turns:] if turns else []
+        limit = self.config.ollama.num_ctx // 2  # 日本語は1文字がおよそ1トークン
+        while len(self.history) > 1 and self._history_length() > limit:
+            self.history.pop(0)
+
+    def _history_length(self) -> int:
+        return sum(len(m.get("content") or "") for turn in self.history for m in turn)
 
     def _system_message(self) -> dict[str, str]:
         now = datetime.now()
-        today = f"{now.year}年{now.month}月{now.day}日({WEEKDAYS[now.weekday()]})"
+        current = (
+            f"{now.year}年{now.month}月{now.day}日({WEEKDAYS[now.weekday()]}) "
+            f"{now.hour}時{now.minute}分"
+        )
         return {
             "role": "system",
-            "content": f"{self.config.assistant.system_prompt}\n\n今日は{today}です。",
+            "content": f"{self.config.assistant.system_prompt}\n\n現在の日時は{current}です。",
         }
 
     @staticmethod

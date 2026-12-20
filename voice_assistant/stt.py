@@ -94,6 +94,22 @@ class SpeechToText:
         except Exception as e:
             raise SttError(f"文字起こしに失敗しました: {e}") from e
 
+    def transcribe_call(self, samples: Any, hint: str) -> str:
+        """呼びかけの確認用。短い音声を、呼びかけの書き方をヒントにして手早く文字にする。"""
+        self.load()
+        try:
+            segments, _info = self._model.transcribe(
+                samples,
+                language=self.config.language or None,
+                beam_size=1,
+                initial_prompt=hint or None,
+                without_timestamps=True,
+                condition_on_previous_text=False,
+            )
+            return "".join(segment.text for segment in segments).strip()
+        except Exception as e:
+            raise SttError(f"呼びかけを確かめられません: {e}") from e
+
     def _run(self, samples: Any) -> str:
         segments, _info = self._model.transcribe(
             samples,

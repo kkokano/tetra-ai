@@ -12,6 +12,11 @@ from .audio import AudioIO
 from .config import TtsConfig
 
 
+# たまに接続だけ失敗する。画面を出さずに常駐していると黙ったままになるので、早めにあきらめてやり直す
+EDGE_ATTEMPTS = 6
+EDGE_CONNECT_SECONDS = 1  # edge-ttsは整数しか受け付けない
+
+
 class TtsError(Exception):
     """音声合成に失敗したときの例外。"""
 
@@ -34,7 +39,9 @@ def synthesize_edge(text: str, config: TtsConfig) -> bytes:
         raise TtsError("edge-ttsがありません。「uv sync」を実行してください") from e
 
     async def collect() -> bytes:
-        communicate = edge_tts.Communicate(text, config.edge_voice, rate=config.edge_rate)
+        communicate = edge_tts.Communicate(
+            text, config.edge_voice, rate=config.edge_rate, connect_timeout=EDGE_CONNECT_SECONDS
+        )
         audio = bytearray()
         async for chunk in communicate.stream():
             if chunk["type"] == "audio":
@@ -44,13 +51,16 @@ def synthesize_edge(text: str, config: TtsConfig) -> bytes:
     async def collect_with_timeout() -> bytes:
         return await asyncio.wait_for(collect(), config.timeout_seconds)
 
-    try:
-        audio = asyncio.run(collect_with_timeout())
-    except Exception as e:  # 通信エラーの種類が多いため広く受ける
-        raise TtsError(f"edge-ttsで合成できません: {e or type(e).__name__}") from e
-    if not audio:
-        raise TtsError("edge-ttsから音声が返りませんでした")
-    return audio
+    reason = "音声が返りませんでした"
+    for _ in range(EDGE_ATTEMPTS):
+        try:
+            audio = asyncio.run(collect_with_timeout())
+        except Exception as e:  # 通信エラーの種類が多いため広く受ける
+            reason = str(e) or type(e).__name__
+            continue
+        if audio:
+            return audio
+    raise TtsError(f"edge-ttsで合成できません: {reason}")
 
 
 def synthesize_voicevox(text: str, config: TtsConfig) -> bytes:

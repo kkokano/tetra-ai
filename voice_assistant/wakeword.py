@@ -3,12 +3,16 @@
 プライバシー設計:
 - 検出はすべてこのPCの中で行う。
 - 検出前の音声は80ミリ秒ずつメモリ上で判定し、すぐに捨てる。
-  ファイルへの保存も、外部への送信も、文字起こしもしない。
+  ファイルへの保存も、外部への送信もしない。
+- confirm_words を設定したときは、直近の約2.5秒だけをメモリに置き、モデルが反応したときに限って
+  このPCの中で文字にして確かめる。文字は確認だけに使い、表示も保存もしない。
 """
 
 from __future__ import annotations
 
 import threading
+from collections import deque
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -16,13 +20,26 @@ from .audio import AudioIO
 from .config import WakewordConfig
 
 
+CONFIRM_BLOCKS = 31  # 確かめるときに聞き直す長さ（約2.5秒）
+SETTLE_BLOCKS = 4  # 言い終わりまで入るように、反応してから待つ長さ（約0.3秒）
+
+
+def _plain(text: str) -> str:
+    """カタカナをひらがなに、英字を小文字にそろえる。「ムぎ」のような表記の揺れを吸収する。"""
+    return "".join(chr(ord(c) - 0x60) if "ァ" <= c <= "ヶ" else c for c in text).lower()
+
+
 class WakewordError(Exception):
     """ウェイクワード検出を準備できないときの例外。"""
 
 
 class WakewordDetector:
-    def __init__(self, config: WakewordConfig) -> None:
+    def __init__(
+        self, config: WakewordConfig, transcribe: Callable[[Any, str], str] | None = None
+    ) -> None:
+        """transcribeは、音声とヒントを受け取って文字を返す関数。confirm_words の確認に使う。"""
         self.config = config
+        self._transcribe = transcribe if config.confirm_words else None
         self._model: Any = None
 
     def load(self) -> None:
@@ -53,14 +70,37 @@ class WakewordDetector:
         self.load()
         self._reset()
         blocks = audio.microphone_blocks(stop)
+        recent: deque[Any] = deque(maxlen=CONFIRM_BLOCKS)
+        settle = 0  # 確かめるまでの残りブロック数。0なら反応を待っている
         try:
             for block in blocks:
                 scores = self._model.predict(block)
-                if max(scores.values(), default=0.0) >= self.config.threshold:
-                    return True
+                heard = max(scores.values(), default=0.0) >= self.config.threshold
+                if self._transcribe is None:
+                    if heard:
+                        return True
+                    continue
+                recent.append(block.copy())
+                if settle:
+                    settle -= 1
+                    if settle == 0 and self._is_called(recent):
+                        return True
+                elif heard:
+                    settle = SETTLE_BLOCKS
         finally:
             blocks.close()  # マイクをすぐに解放する
         return False
+
+    def _is_called(self, recent: deque[Any]) -> bool:
+        """直前の音声を文字にして、呼びかけの言葉が含まれるかを見る。"""
+        import numpy as np
+
+        samples = np.concatenate(recent).astype(np.float32) / 32768.0
+        peak = float(np.abs(samples).max())
+        if peak > 0:
+            samples = samples / peak * 0.5  # 小さい声でも聞き取れるように音量をそろえる
+        text = self._transcribe(samples, self.config.confirm_hint)
+        return any(_plain(word) in _plain(text) for word in self.config.confirm_words)
 
     def _reset(self) -> None:
         """前回の音声の影響で続けて誤検出しないよう、内部状態を消す。"""

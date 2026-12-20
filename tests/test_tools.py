@@ -1,4 +1,5 @@
 import unittest
+from datetime import date
 from unittest.mock import patch
 
 import requests
@@ -53,10 +54,13 @@ def place(name, admin1, population, latitude):
 
 
 def patch_get(**kwargs):
-    return patch("voice_assistant.tools.requests.get", **kwargs)
+    return patch("voice_assistant.tools._session.get", **kwargs)
 
 
 class WeatherTest(unittest.TestCase):
+    def setUp(self):
+        tools._find_location.cache_clear()
+
     def test_picks_most_populated_place(self):
         """「横浜」で、人口の少ない青森県の横浜ではなく横浜市を選ぶ。"""
         places = {
@@ -76,12 +80,20 @@ class WeatherTest(unittest.TestCase):
         self.assertIn("横浜市（神奈川県）", text)
         self.assertIn("今日 12月20日(日): 雨、最高6.3度、最低0.6度、降水確率100%", text)
         self.assertIn("明日 12月21日(月): 不明、最高4.4度、最低1.2度", text)
+        self.assertIn("最も寒いのは12月20日(日)の最低0.6度", text)
 
     def test_location_candidates(self):
         self.assertIn("東京都", tools._location_candidates("東京"))
         self.assertIn("渋谷", tools._location_candidates("渋谷区"))
         self.assertIn("大阪市", tools._location_candidates("大阪府"))
         self.assertEqual(tools._location_candidates("ロンドン"), ["ロンドン"])
+
+    def test_remembers_place(self):
+        responses = [FakeResponse({"results": [place("A", "B", 1, 1)]})] + [FakeResponse(FORECAST)] * 2
+        with patch_get(side_effect=responses) as get:
+            tools.get_weather("London")
+            self.assertIn("今日", tools.get_weather("London"))
+        self.assertEqual(get.call_count, 3)  # 場所の検索は1回だけ
 
     def test_unknown_place(self):
         with patch_get(return_value=FakeResponse({})):
@@ -91,6 +103,54 @@ class WeatherTest(unittest.TestCase):
         found = FakeResponse({"results": [place("A", "B", 1, 1)]})
         with patch_get(side_effect=[found, FakeResponse({"error": True})]):
             self.assertIn("読み取れません", tools.get_weather("London"))
+
+
+class CalculateTest(unittest.TestCase):
+    def test_calculates(self):
+        cases = {
+            "1234 * 56": "69,104",
+            "4980 * (1 - 0.3)": "3,486",
+            "１０００÷３": "333.3333333",
+            "12,800 × 3": "38,400",
+            "2 ^ 10": "1,024",
+            "-5 + 2": "-3",
+        }
+        for expression, expected in cases.items():
+            with self.subTest(expression):
+                self.assertTrue(tools.calculate(expression).endswith(f"= {expected}"))
+
+    def test_rejects_anything_but_numbers(self):
+        for expression in ("__import__('os')", "a + 1", "", "9 ** 9 ** 9", "True + 1", "(-8) ** 0.5"):
+            with self.subTest(expression):
+                self.assertIn("計算できませんでした", tools.calculate(expression))
+        self.assertIn("0で割る", tools.calculate("1 / 0"))
+
+
+class DateInfoTest(unittest.TestCase):
+    def setUp(self):
+        today = patch("voice_assistant.tools.date", wraps=date)
+        today.start().today.return_value = date(2026, 12, 20)
+        self.addCleanup(today.stop)
+
+    def test_counts_days(self):
+        cases = {
+            "2026-12-25": "金曜日で、今日から5日後",
+            "12月31日": "木曜日で、今日から11日後",
+            "1月1日": "2027年1月1日(金)",
+            "2026-12-20": "今日です",
+            "2026-12-01": "19日前",
+            "1週間後": "2026年12月27日(日)",
+            "10日前": "2026年12月10日(木)",
+            "2026-02-14": "次の2月14日(日)は2027年で、今日から56日後",
+        }
+        for text, expected in cases.items():
+            with self.subTest(text):
+                self.assertIn(expected, tools.get_date_info(text))
+
+    def test_unreadable(self):
+        for text in ("クリスマス", "2026-02-30", "5"):
+            with self.subTest(text):
+                self.assertIn("読めませんでした", tools.get_date_info(text))
 
 
 class NewsTest(unittest.TestCase):
@@ -123,6 +183,22 @@ class SearchTest(unittest.TestCase):
         page = FakeResponse(text='<div class="anomaly-modal"></div>', status_code=202)
         with patch_get(return_value=page):
             self.assertIn("制限", tools.web_search("富士山"))
+
+    def test_reads_pages(self):
+        """見出しと要約に答えがなくても、ページの本文から抜き出す。"""
+        page = "<html><head><title>x</title><script>富士山 1</script></head><body><p>関係のない話</p><p>富士山の標高は3776メートル</p></body></html>"
+        with patch_get(return_value=FakeResponse(text=DDG)), patch("voice_assistant.tools._read_page") as read:
+            read.side_effect = lambda url, query: tools.extract_passage(page, query)
+            text = tools.web_search("富士山 標高")
+        self.assertIn("本文の抜粋: ", text)
+        self.assertIn("3776メートル", text)
+        self.assertNotIn("富士山 1", text)
+
+    def test_does_not_open_private_addresses(self):
+        for url in ("http://127.0.0.1/", "http://192.168.1.1/", "http://localhost/", "http://nas.local/", "file:///etc/passwd", "ftp://example.com/"):
+            with self.subTest(url), patch("voice_assistant.tools.requests.get") as get:
+                self.assertEqual(tools._read_page(url, "x"), "")
+                get.assert_not_called()
 
     def test_no_results_and_failure(self):
         with patch_get(return_value=FakeResponse(text="<html></html>")):
@@ -172,6 +248,36 @@ class FootballTest(unittest.TestCase):
             with self.subTest(name), patch_get(**behavior):
                 self.assertIn("web_search", tools.get_football_matches("Arsenal"))
 
+    def test_finds_the_right_team(self):
+        def team(name, others="", gender="Male"):
+            return {"idTeam": name, "strTeam": name, "strSport": "Soccer", "strTeamAlternate": others, "strGender": gender}
+
+        # 検索の言葉ごとに、サービスが返すチーム
+        service = {
+            "Arsenal FC": [team("Tunari", "CS Tunari, CS Arsenal Tunari")],
+            "Arsenal": [team("Arsenal", "Arsenal Football Club, AFC")],
+            "Barcelona": [team("Barcelona", "FC Barcelona")],
+            "Bayern Munchen": [team("Bayern Munich", "FC Bayern München, FCB")],
+            "Brighton": [team("Brighton WFC", "Brighton Women", "Female")],
+            "Urawa": [team("Urawa Red Diamonds")],
+        }
+        cases = {
+            "Arsenal FC": "Arsenal",
+            "FC Barcelona": "Barcelona",
+            "FC Bayern München": "Bayern Munich",
+            "Brighton": None,
+            "Brighton Women": None,
+            "Urawa": "Urawa Red Diamonds",
+        }
+
+        def get(_url, params, **_):
+            return FakeResponse({"teams": service.get(params["t"])})
+
+        for asked, expected in cases.items():
+            with self.subTest(asked), patch_get(side_effect=get):
+                found = tools._find_team("https://example.com", asked, 1)
+                self.assertEqual(found and found["strTeam"], expected)
+
 
 class ToolBoxTest(unittest.TestCase):
     def setUp(self):
@@ -184,7 +290,9 @@ class ToolBoxTest(unittest.TestCase):
     def test_uses_default_location(self):
         with patch("voice_assistant.tools.get_weather", return_value="晴れ") as weather:
             self.assertEqual(self.toolbox.execute("get_weather", {}), "晴れ")
-        self.assertEqual(weather.call_args.args[0], "東京")
+            for vague in ("現在地", "〇〇", " "):
+                self.toolbox.execute("get_weather", {"location": vague})
+        self.assertEqual({call.args[0] for call in weather.call_args_list}, {"東京"})
 
     def test_never_raises(self):
         self.assertIn("ありません", self.toolbox.execute("unknown", {}))
