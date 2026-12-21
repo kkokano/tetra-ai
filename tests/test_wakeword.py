@@ -5,7 +5,7 @@ from unittest.mock import Mock
 import numpy as np
 
 from voice_assistant.config import WakewordConfig
-from voice_assistant.wakeword import CONFIRM_BLOCKS, SETTLE_BLOCKS, WakewordDetector
+from voice_assistant.wakeword import CONFIRM_BLOCKS, SETTLE_BLOCKS, WakewordDetector, _plain, model_path
 
 
 def make_detector(scores, transcribe=None, **config):
@@ -21,36 +21,54 @@ def make_detector(scores, transcribe=None, **config):
 class WakewordTest(unittest.TestCase):
     def test_returns_at_once_without_confirm_words(self):
         transcribe = Mock()
-        detector, audio = make_detector([0.1, 0.9, 0.1], transcribe)
+        detector, audio = make_detector([0.1, 0.9, 0.1], transcribe, confirm_words=[])
         self.assertTrue(detector.wait(audio, threading.Event()))
         self.assertEqual(detector._model.predict.call_count, 2)
         transcribe.assert_not_called()
 
     def test_confirms_only_after_model_reacts(self):
-        transcribe = Mock(return_value="ヘイ、むぎ。")
+        transcribe = Mock(return_value="ヘイ、テトラ。")
         scores = [0.0] * 40 + [0.4] + [0.0] * 20
         detector, audio = make_detector(
-            scores, transcribe, threshold=0.2, confirm_words=["むぎ", "麦"], confirm_hint="ヘイ、むぎ。"
+            scores, transcribe, threshold=0.2, confirm_words=["テトラ", "てとら"], confirm_hint="ヘイ、テトラ。"
         )
         self.assertTrue(detector.wait(audio, threading.Event()))
         transcribe.assert_called_once()
         samples, hint = transcribe.call_args.args
         self.assertEqual(len(samples), CONFIRM_BLOCKS * 1280)
-        self.assertEqual(hint, "ヘイ、むぎ。")
+        self.assertEqual(hint, "ヘイ、テトラ。")
         self.assertEqual(detector._model.predict.call_count, 41 + SETTLE_BLOCKS)
 
     def test_ignores_other_words_and_keeps_waiting(self):
-        transcribe = Mock(side_effect=["平日は無理", "ヘイムぎ"])
+        transcribe = Mock(side_effect=["平日は無理", "ヘイテトラ"])
         scores = [0.9] + [0.0] * 20 + [0.9] + [0.0] * 20
-        detector, audio = make_detector(scores, transcribe, confirm_words=["むぎ", "麦"])
+        detector, audio = make_detector(scores, transcribe, confirm_words=["テトラ", "てとら"])
         self.assertTrue(detector.wait(audio, threading.Event()))
         self.assertEqual(transcribe.call_count, 2)
 
     def test_silence_is_never_transcribed(self):
         transcribe = Mock()
-        detector, audio = make_detector([0.0] * 50, transcribe, confirm_words=["むぎ"])
+        detector, audio = make_detector([0.0] * 50, transcribe, confirm_words=["テトラ"])
         self.assertFalse(detector.wait(audio, threading.Event()))
         transcribe.assert_not_called()
+
+
+class PlainTest(unittest.TestCase):
+    def test_spellings_become_the_same(self):
+        for text in ("ヘイ、テトラ！", "へい てとら", "ヘイテートラ。", "ヘイ・テトラ？"):
+            with self.subTest(text):
+                self.assertEqual(_plain(text), "へいてとら")
+        self.assertEqual(_plain("Hey Tētora!"), "heytetora")
+        self.assertNotEqual(_plain("テドラ"), _plain("テトラ"))  # 濁点は残す
+
+
+class ModelPathTest(unittest.TestCase):
+    def test_bundled_name_becomes_file(self):
+        self.assertTrue(model_path("hey_tetra").endswith("wakewords/hey_tetra.onnx"))
+
+    def test_other_names_are_kept(self):
+        self.assertEqual(model_path("hey_jarvis"), "hey_jarvis")
+        self.assertEqual(model_path("models/my.onnx"), "models/my.onnx")
 
 
 if __name__ == "__main__":

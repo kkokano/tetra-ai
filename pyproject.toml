@@ -1,7 +1,7 @@
 [project]
 name = "voice-assistant"
 version = "0.1.0"
-description = "ローカルLLM（Ollama）で動く日本語音声アシスタント「むぎ」"
+description = "ローカルLLM（Ollama）で動く日本語音声アシスタント「テトラ」"
 readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [

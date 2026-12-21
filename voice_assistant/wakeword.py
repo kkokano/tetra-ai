@@ -10,7 +10,9 @@
 
 from __future__ import annotations
 
+import re
 import threading
+import unicodedata
 from collections import deque
 from collections.abc import Callable
 from pathlib import Path
@@ -20,13 +22,33 @@ from .audio import AudioIO
 from .config import WakewordConfig
 
 
+BUNDLED_DIR = Path(__file__).parent / "wakewords"  # このアプリ用に学習して同梱したモデル
+
 CONFIRM_BLOCKS = 31  # 確かめるときに聞き直す長さ（約2.5秒）
 SETTLE_BLOCKS = 4  # 言い終わりまで入るように、反応してから待つ長さ（約0.3秒）
 
 
+def model_path(name: str) -> str:
+    """同梱したモデルの名前（例: hey_tetra）ならファイルの場所を、それ以外はそのまま返す。"""
+    bundled = BUNDLED_DIR / f"{name}.onnx"
+    if not name.lower().endswith(".onnx") and bundled.is_file():
+        return str(bundled)
+    return name
+
+
+def _latin(c: str) -> str:
+    """記号付きの英字（ē、á など）を普通の英字にする。かなの濁点は残す。"""
+    base = unicodedata.normalize("NFKD", c)[0]
+    return base if base.isascii() and base.isalpha() else c
+
+
 def _plain(text: str) -> str:
-    """カタカナをひらがなに、英字を小文字にそろえる。「ムぎ」のような表記の揺れを吸収する。"""
-    return "".join(chr(ord(c) - 0x60) if "ァ" <= c <= "ヶ" else c for c in text).lower()
+    """表記の揺れをそろえる。カタカナはひらがなに、英字は小文字にし、長音・句読点・空白は除く。
+
+    例:「ヘイ、テトラ！」「へい てとら」「ヘイテートラ」は、どれも「へいてとら」になる。
+    """
+    text = "".join(chr(ord(c) - 0x60) if "ァ" <= c <= "ヶ" else _latin(c) for c in text).lower()
+    return re.sub(r"[\sー〜~、。，．,.!！?？・「」『』\-]", "", text)
 
 
 class WakewordError(Exception):
@@ -46,7 +68,7 @@ class WakewordDetector:
         """モデルを読み込む。初回だけモデルファイルをダウンロードする。"""
         if self._model is not None:
             return
-        name = self.config.model
+        name = model_path(self.config.model)
         is_file = name.lower().endswith(".onnx")
         if is_file and not Path(name).is_file():
             raise WakewordError(f"ウェイクワードのモデルが見つかりません: {name}")

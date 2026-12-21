@@ -19,7 +19,7 @@ DEFAULT_CONFIG_PATHS = (
 )
 
 DEFAULT_SYSTEM_PROMPT = """\
-あなたは「むぎ」という名前の、親しみやすい日本語の音声アシスタントです。
+あなたは「テトラ」という名前の、親しみやすい日本語の音声アシスタントです。
 回答は音声で読み上げられます。次のルールを守ってください。
 - 必ず日本語で、聞き取りやすい話し言葉で答える。
 - 結論から先に、原則1〜3文の短い文で答える。詳しく聞かれたときだけ長く説明する。
@@ -39,7 +39,7 @@ class ConfigError(Exception):
 
 @dataclass
 class AssistantConfig:
-    name: str = "むぎ"
+    name: str = "テトラ"
     system_prompt: str = DEFAULT_SYSTEM_PROMPT
     history_turns: int = 10  # 覚えておく会話の往復数
 
@@ -67,13 +67,18 @@ class AudioConfig:
     beep: bool = True
 
 
+# 同梱の「ヘイ、テトラ」のモデルが反応したときに、文字起こしで確かめる言葉。
+# 「テトラ」は速く言うと「テドラ」などと書き起こされることがあるので、それも認める
+TETRA_WORDS = ["てとら", "てどら", "でとら", "ていとら", "てっとら", "たとら", "へとら", "手取ら", "tetora", "tetra", "tedra"]
+
+
 @dataclass
 class WakewordConfig:
-    model: str = "hey_jarvis"
+    model: str = "hey_tetra"  # 同梱の「ヘイ、テトラ」のモデル
     threshold: float = 0.5
-    # モデルが反応したとき、直前の約2秒を文字にして、この中のどれかが含まれるか確かめる。空なら確かめない
-    confirm_words: list[str] = field(default_factory=list)
-    confirm_hint: str = ""  # 確かめるときに文字起こしへ渡す、呼びかけの正しい書き方
+    # モデルが反応したとき、直前の約2.5秒を文字にして、この中のどれかが含まれるか確かめる。空なら確かめない
+    confirm_words: list[str] = field(default_factory=lambda: list(TETRA_WORDS))
+    confirm_hint: str = "テトラ"  # 確かめるときに文字起こしへ渡す、呼びかけの書き方
 
 
 @dataclass

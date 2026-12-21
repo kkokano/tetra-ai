@@ -29,6 +29,8 @@ class ConfigTest(unittest.TestCase):
 
     def test_overrides_only_written_items(self):
         config = self.load('[ollama]\nmodel = "qwen3:8b"\ntimeout_seconds = 30\n')
+        self.assertEqual(config.wakeword.model, "hey_tetra")  # 書いていない項目はデフォルト値
+        self.assertIn("てとら", config.wakeword.confirm_words)
         self.assertEqual(config.ollama.model, "qwen3:8b")
         self.assertEqual(config.ollama.timeout_seconds, 30.0)
         self.assertEqual(config.ollama.url, "http://localhost:11434")

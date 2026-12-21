@@ -311,5 +311,5 @@ class OllamaClient:
 
     def _missing_model_message(self) -> str:
         model = self.config.model
-        command = "mugi ollama" if os.environ.get("MUGI") else "ollama"  # mugiはwsl/mugiから起動したとき
+        command = "tetra ollama" if os.environ.get("TETRA") else "ollama"  # TETRAはwsl/tetraから起動したとき
         return f"モデル {model} が見つかりません。「{command} pull {model}」で取得してください。"

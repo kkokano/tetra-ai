@@ -1,5 +1,5 @@
 #!/bin/bash
-# WSL（Ubuntu）に「むぎ」を入れる。途中で止まっても、もう一度実行すれば続きから進む。
+# WSL（Ubuntu）に「テトラ」を入れる。途中で止まっても、もう一度実行すれば続きから進む。
 #   bash wsl/setup.sh
 #   MODEL=qwen3:8b bash wsl/setup.sh   別のモデルを使うとき
 set -euo pipefail
@@ -43,7 +43,7 @@ if [ ! -x ~/.local/ollama/bin/ollama ]; then
   mv "$work/ollama" ~/.local/ollama
 fi
 
-step "5/6 設定ファイルと mugi コマンドを作ります"
+step "5/6 設定ファイルと tetra コマンドを作ります"
 if [ ! -f config.toml ]; then
   cat > config.toml <<TOML
 # WSL用の設定。書いていない項目はデフォルト値になる（config.example.toml を参照）
@@ -57,20 +57,20 @@ enabled = false
 TOML
 fi
 mkdir -p ~/.local/bin
-ln -sfn "$PWD/wsl/mugi" ~/.local/bin/mugi
+ln -sfn "$PWD/wsl/tetra" ~/.local/bin/tetra
 
 step "6/6 AIのモデルを取得します（約7GB）"
 model=$(.venv/bin/python -c 'from voice_assistant.config import load_config; print(load_config().ollama.model)')
 if [ -n "${MODEL:-}" ] && [ "$MODEL" != "$model" ]; then
   echo "config.toml では $model を使う設定になっています。替えるときは、config.toml の model を $MODEL に書き換えて、もう一度実行してください。"
 fi
-~/.local/bin/mugi ollama pull "$model"
+~/.local/bin/tetra ollama pull "$model"
 
 cat <<'END'
 
 準備ができました。ターミナルを一度閉じて開き直してから、次の順に試してください。
-  mugi --text          文字で話す
-  mugi --no-wake       Enterキーを押して、声で話す
-  mugi                 「Hey Jarvis」と呼びかけて話す
-  mugi autostart on    Windowsにサインインしたら自動で待ち受ける
+  tetra --text          文字で話す
+  tetra --no-wake       Enterキーを押して、声で話す
+  tetra                 「ヘイ、テトラ」と呼びかけて話す
+  tetra autostart on    Windowsにサインインしたら自動で待ち受ける
 END

@@ -49,14 +49,14 @@ class TextModeTest(unittest.TestCase):
         assistant = make_assistant()
         with patch("builtins.input", side_effect=["1", "", "2", "3", "終了"]):
             _, out = capture(assistant.run_text)
-        self.assertIn("むぎ> 答え3", out)
+        self.assertIn("テトラ> 答え3", out)
         self.assertEqual(contents(assistant), ["2", "答え2", "3", "答え3"])
         sent = assistant.llm.chat.call_args.args[0]
         self.assertEqual(
             [m["role"] for m in sent],
             ["system", "user", "assistant", "user", "assistant", "user"],
         )
-        self.assertIn("むぎ", sent[0]["content"])
+        self.assertIn("テトラ", sent[0]["content"])
 
     def test_error_keeps_conversation_going(self):
         assistant = make_assistant()
@@ -102,7 +102,7 @@ class TextModeTest(unittest.TestCase):
         ):
             code, out = capture(main, ["--text", "--once"])
         self.assertEqual(code, 0)
-        self.assertIn("むぎ> 今は昼です", out)
+        self.assertIn("テトラ> 今は昼です", out)
         self.assertIn("現在は", post.call_args.kwargs["json"]["messages"][-1]["content"])
 
 
