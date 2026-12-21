@@ -4,7 +4,7 @@
 
 <p align="center">
   <img alt="LLM: Gemma 4 12B" src="https://img.shields.io/badge/LLM-Gemma%204%2012B-4fd1b5?style=flat-square&labelColor=0c1a1f">
-  <img alt="動く場所: 自分のGPU" src="https://img.shields.io/badge/%E5%8B%95%E3%81%8F%E5%A0%B4%E6%89%80-%E8%87%AA%E5%88%86%E3%81%AEGPU-ffb547?style=flat-square&labelColor=0c1a1f">
+  <img alt="想定GPU: VRAM 16GB" src="https://img.shields.io/badge/%E6%83%B3%E5%AE%9AGPU-VRAM%2016GB-ffb547?style=flat-square&labelColor=0c1a1f">
   <img alt="APIキー: 不要" src="https://img.shields.io/badge/API%E3%82%AD%E3%83%BC-%E4%B8%8D%E8%A6%81-7fb7ff?style=flat-square&labelColor=0c1a1f">
   <img alt="Windows 11 + WSL2" src="https://img.shields.io/badge/Windows%2011-WSL2-93aab0?style=flat-square&labelColor=0c1a1f">
   <img alt="Python 3.11以上" src="https://img.shields.io/badge/Python-3.11%2B-93aab0?style=flat-square&labelColor=0c1a1f">
@@ -48,6 +48,18 @@
 | 覚える、比べる | Gemma 4、Python、SQLite | LLMにJSONで答えさせ、ルールで確かめてから保存する |
 | 話す | VOICEVOX または edge-tts | 文章から声を合成する |
 | チャット画面 | Flask、JavaScript | 声と同じ会話の続きを打てる。このPCからだけ開ける |
+
+### VRAM 16GBのGPUを想定しています
+
+開発も動作確認も、RTX 5070 Ti（VRAM 16GB）の1台で行っています。返事をするときに使うVRAMは、約10GBです。
+
+| 動かすもの | 場所 | VRAMの目安 |
+| --- | --- | --- |
+| Gemma 4 12B | GPU | 約8GB |
+| faster-whisper | GPU | 約2GB |
+| VOICEVOX | CPU | 使わない |
+
+残りは、画面の表示などのために空けています。約13GBのモデルも試しましたが、VRAMがほぼ埋まって画面が消えたため、この大きさのモデルにしました。VRAMが16GBより少ないPCでは、[軽いモデル](docs/setup.md#モデルを替える)に替えられます。
 
 <details>
 <summary><b>コードの地図</b></summary>
@@ -140,7 +152,7 @@ LLMは、知らないことも自信ありげに答えます。テトラは、�
 
 ## はじめる
 
-Windows 11と、NVIDIAのGPU（VRAM 16GBで確認）、マイク、スピーカー、約20GBの空き容量を用意します。WSLのUbuntuで次を実行すると、Python、Ollama、AIのモデルまでまとめて入ります。
+Windows 11と、**NVIDIAのGPU（VRAM 16GBを想定）**、マイク、スピーカー、約20GBの空き容量を用意します。WSLのUbuntuで次を実行すると、Python、Ollama、AIのモデルまでまとめて入ります。
 
 ```bash
 git clone https://github.com/kkokano/tetra-ai.git
