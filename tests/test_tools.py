@@ -5,8 +5,8 @@ from unittest.mock import patch
 import requests
 
 from tests.helpers import FakeResponse
-from voice_assistant import tools
-from voice_assistant.config import ToolsConfig
+from tetra_ai import tools
+from tetra_ai.config import ToolsConfig
 
 RSS = """<?xml version="1.0" encoding="utf-8"?>
 <rss version="2.0"><channel><title>テスト局</title>
@@ -54,7 +54,7 @@ def place(name, admin1, population, latitude):
 
 
 def patch_get(**kwargs):
-    return patch("voice_assistant.tools._session.get", **kwargs)
+    return patch("tetra_ai.tools._session.get", **kwargs)
 
 
 class WeatherTest(unittest.TestCase):
@@ -128,7 +128,7 @@ class CalculateTest(unittest.TestCase):
 
 class DateInfoTest(unittest.TestCase):
     def setUp(self):
-        today = patch("voice_assistant.tools.date", wraps=date)
+        today = patch("tetra_ai.tools.date", wraps=date)
         today.start().today.return_value = date(2026, 12, 20)
         self.addCleanup(today.stop)
 
@@ -187,7 +187,7 @@ class SearchTest(unittest.TestCase):
     def test_reads_pages(self):
         """見出しと要約に答えがなくても、ページの本文から抜き出す。"""
         page = "<html><head><title>x</title><script>富士山 1</script></head><body><p>関係のない話</p><p>富士山の標高は3776メートル</p></body></html>"
-        with patch_get(return_value=FakeResponse(text=DDG)), patch("voice_assistant.tools._read_page") as read:
+        with patch_get(return_value=FakeResponse(text=DDG)), patch("tetra_ai.tools._read_page") as read:
             read.side_effect = lambda url, query: tools.extract_passage(page, query)
             text = tools.web_search("富士山 標高")
         self.assertIn("本文の抜粋: ", text)
@@ -196,7 +196,7 @@ class SearchTest(unittest.TestCase):
 
     def test_does_not_open_private_addresses(self):
         for url in ("http://127.0.0.1/", "http://192.168.1.1/", "http://localhost/", "http://nas.local/", "file:///etc/passwd", "ftp://example.com/"):
-            with self.subTest(url), patch("voice_assistant.tools.requests.get") as get:
+            with self.subTest(url), patch("tetra_ai.tools.requests.get") as get:
                 self.assertEqual(tools._read_page(url, "x"), "")
                 get.assert_not_called()
 
@@ -288,7 +288,7 @@ class ToolBoxTest(unittest.TestCase):
         self.assertEqual(names, set(self.toolbox._functions))
 
     def test_uses_default_location(self):
-        with patch("voice_assistant.tools.get_weather", return_value="晴れ") as weather:
+        with patch("tetra_ai.tools.get_weather", return_value="晴れ") as weather:
             self.assertEqual(self.toolbox.execute("get_weather", {}), "晴れ")
             for vague in ("現在地", "〇〇", " "):
                 self.toolbox.execute("get_weather", {"location": vague})
@@ -297,7 +297,7 @@ class ToolBoxTest(unittest.TestCase):
     def test_never_raises(self):
         self.assertIn("ありません", self.toolbox.execute("unknown", {}))
         self.assertIn("query", self.toolbox.execute("web_search", {}))
-        with patch("voice_assistant.tools.get_news", side_effect=RuntimeError):
+        with patch("tetra_ai.tools.get_news", side_effect=RuntimeError):
             self.assertIn("失敗", self.toolbox.execute("get_news", {}))
 
     def test_datetime(self):

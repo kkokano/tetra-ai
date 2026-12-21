@@ -2079,6 +2079,53 @@ wheels = [
 ]
 
 [[package]]
+name = "tetra-ai"
+version = "0.1.0"
+source = { editable = "." }
+dependencies = [
+    { name = "edge-tts" },
+    { name = "faster-whisper" },
+    { name = "numpy", version = "2.4.6", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
+    { name = "numpy", version = "2.5.5", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
+    { name = "openwakeword" },
+    { name = "pillow" },
+    { name = "pystray" },
+    { name = "requests" },
+    { name = "sounddevice" },
+    { name = "soundfile" },
+]
+
+[package.optional-dependencies]
+cuda = [
+    { name = "nvidia-cublas-cu12" },
+    { name = "nvidia-cudnn-cu12" },
+]
+
+[package.dev-dependencies]
+dev = [
+    { name = "pytest" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "edge-tts", specifier = ">=7.0.0" },
+    { name = "faster-whisper", specifier = ">=1.1.0" },
+    { name = "numpy", specifier = ">=1.26" },
+    { name = "nvidia-cublas-cu12", marker = "extra == 'cuda'", specifier = ">=12,<13" },
+    { name = "nvidia-cudnn-cu12", marker = "extra == 'cuda'", specifier = ">=9,<10" },
+    { name = "openwakeword", specifier = ">=0.6.0" },
+    { name = "pillow", specifier = ">=10.0" },
+    { name = "pystray", specifier = ">=0.19.5" },
+    { name = "requests", specifier = ">=2.31" },
+    { name = "sounddevice", specifier = ">=0.4.6" },
+    { name = "soundfile", specifier = ">=0.12.1" },
+]
+provides-extras = ["cuda"]
+
+[package.metadata.requires-dev]
+dev = [{ name = "pytest", specifier = ">=8.0" }]
+
+[[package]]
 name = "tflite-runtime"
 version = "2.14.0"
 source = { registry = "https://pypi.org/simple" }
@@ -2173,53 +2220,6 @@ sdist = { url = "https://files.pythonhosted.org/packages/d4/a4/bbf89623456fed491
 wheels = [
     { url = "https://files.pythonhosted.org/packages/2a/6c/4df62db7d535c9b55abf7dfc92f86f15234eb82f7f45ce9ffc2be9f70743/urllib3-2.8.1-py3-none-any.whl", hash = "sha256:12e17a1ecf5a4b92c85b50e43c624b039033bf0ffadb98f77cd8e53fa57b0435", size = 137362, upload-time = "2026-12-15T06:58:41.065Z" },
 ]
-
-[[package]]
-name = "voice-assistant"
-version = "0.1.0"
-source = { editable = "." }
-dependencies = [
-    { name = "edge-tts" },
-    { name = "faster-whisper" },
-    { name = "numpy", version = "2.4.6", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
-    { name = "numpy", version = "2.5.5", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
-    { name = "openwakeword" },
-    { name = "pillow" },
-    { name = "pystray" },
-    { name = "requests" },
-    { name = "sounddevice" },
-    { name = "soundfile" },
-]
-
-[package.optional-dependencies]
-cuda = [
-    { name = "nvidia-cublas-cu12" },
-    { name = "nvidia-cudnn-cu12" },
-]
-
-[package.dev-dependencies]
-dev = [
-    { name = "pytest" },
-]
-
-[package.metadata]
-requires-dist = [
-    { name = "edge-tts", specifier = ">=7.0.0" },
-    { name = "faster-whisper", specifier = ">=1.1.0" },
-    { name = "numpy", specifier = ">=1.26" },
-    { name = "nvidia-cublas-cu12", marker = "extra == 'cuda'", specifier = ">=12,<13" },
-    { name = "nvidia-cudnn-cu12", marker = "extra == 'cuda'", specifier = ">=9,<10" },
-    { name = "openwakeword", specifier = ">=0.6.0" },
-    { name = "pillow", specifier = ">=10.0" },
-    { name = "pystray", specifier = ">=0.19.5" },
-    { name = "requests", specifier = ">=2.31" },
-    { name = "sounddevice", specifier = ">=0.4.6" },
-    { name = "soundfile", specifier = ">=0.12.1" },
-]
-provides-extras = ["cuda"]
-
-[package.metadata.requires-dev]
-dev = [{ name = "pytest", specifier = ">=8.0" }]
 
 [[package]]
 name = "yarl"

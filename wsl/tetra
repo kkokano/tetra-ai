@@ -1,7 +1,7 @@
 #!/bin/bash
 # 音声アシスタント「テトラ」をWSLで動かす。wsl/setup.sh が ~/.local/bin/tetra からこのファイルにつなぐ。
 #   tetra                 画面を見ながら、呼びかけを待つ
-#   tetra --text など     引数はそのまま voice-assistant に渡す
+#   tetra --text など     引数はそのまま tetra-ai に渡す
 #   tetra service         画面なしで常駐する（Windowsのスタートアップから使う）。落ちたら起動し直す
 #   tetra stop            常駐を止める（次にWindowsへサインインすると、また始まる）
 #   tetra autostart on    Windowsにサインインしたら自動で常駐させる。すぐに常駐も始める
@@ -110,4 +110,4 @@ KEEPER=$!
 
 # 文字起こしをGPUで動かすためのライブラリの場所
 LIBS=$(ls -d "$APP"/.venv/lib/python3.*/site-packages/nvidia/*/lib 2>/dev/null | paste -sd:)
-TETRA=1 LD_LIBRARY_PATH="$LIBS" .venv/bin/voice-assistant "$@"
+TETRA=1 LD_LIBRARY_PATH="$LIBS" .venv/bin/tetra-ai "$@"

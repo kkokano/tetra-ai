@@ -60,7 +60,7 @@ mkdir -p ~/.local/bin
 ln -sfn "$PWD/wsl/tetra" ~/.local/bin/tetra
 
 step "6/6 AIのモデルを取得します（約7GB）"
-model=$(.venv/bin/python -c 'from voice_assistant.config import load_config; print(load_config().ollama.model)')
+model=$(.venv/bin/python -c 'from tetra_ai.config import load_config; print(load_config().ollama.model)')
 if [ -n "${MODEL:-}" ] && [ "$MODEL" != "$model" ]; then
   echo "config.toml では $model を使う設定になっています。替えるときは、config.toml の model を $MODEL に書き換えて、もう一度実行してください。"
 fi

@@ -7,13 +7,13 @@ import unittest
 from unittest.mock import Mock, patch
 
 from tests.helpers import FakeResponse
-from voice_assistant.__main__ import main
-from voice_assistant.assistant import Assistant
-from voice_assistant.audio import AudioIO, SilenceDetector
-from voice_assistant.config import AudioConfig, Config, TtsConfig
-from voice_assistant.ollama_client import OllamaError, Reply
-from voice_assistant.tray import TrayUnavailable, Worker
-from voice_assistant.tts import Speaker, TtsError, synthesize_edge, to_speech_text
+from tetra_ai.__main__ import main
+from tetra_ai.assistant import Assistant
+from tetra_ai.audio import AudioIO, SilenceDetector
+from tetra_ai.config import AudioConfig, Config, TtsConfig
+from tetra_ai.ollama_client import OllamaError, Reply
+from tetra_ai.tray import TrayUnavailable, Worker
+from tetra_ai.tts import Speaker, TtsError, synthesize_edge, to_speech_text
 
 
 def reply(text, *tool_messages):
@@ -95,9 +95,9 @@ class TextModeTest(unittest.TestCase):
         ]
         tags = FakeResponse({"models": [{"name": "gemma4:12b-it-qat"}]})
         with (
-            patch("voice_assistant.ollama_client.requests.get", return_value=tags),
-            patch("voice_assistant.ollama_client.requests.post", side_effect=replies) as post,
-            patch("voice_assistant.__main__.load_config", return_value=Config()),
+            patch("tetra_ai.ollama_client.requests.get", return_value=tags),
+            patch("tetra_ai.ollama_client.requests.post", side_effect=replies) as post,
+            patch("tetra_ai.__main__.load_config", return_value=Config()),
             patch("builtins.input", side_effect=["今何時？"]),
         ):
             code, out = capture(main, ["--text", "--once"])
@@ -132,9 +132,9 @@ class VoiceModeTest(unittest.TestCase):
 
     def test_falls_back_when_tray_unavailable(self):
         with (
-            patch("voice_assistant.__main__.load_config", return_value=Config()),
-            patch("voice_assistant.__main__.run_tray", side_effect=TrayUnavailable("x")),
-            patch("voice_assistant.__main__.Assistant") as assistant,
+            patch("tetra_ai.__main__.load_config", return_value=Config()),
+            patch("tetra_ai.__main__.run_tray", side_effect=TrayUnavailable("x")),
+            patch("tetra_ai.__main__.Assistant") as assistant,
         ):
             code, _ = capture(main, [])
         self.assertEqual(code, 0)
@@ -170,7 +170,7 @@ class StaleAudioTest(unittest.TestCase):
         stream = Mock()
         # 読み取りの前後の時刻。3回目だけ、今の音を待って0.08秒かかる
         times = [0.0, 0.01, 0.01, 0.02, 0.02, 0.1]
-        with patch("voice_assistant.audio.time.monotonic", side_effect=times):
+        with patch("tetra_ai.audio.time.monotonic", side_effect=times):
             AudioIO._skip_stale(stream)
         self.assertEqual(stream.read.call_count, 3)
 
@@ -179,7 +179,7 @@ class TtsTest(unittest.TestCase):
     def speak(self, config, edge, voicevox):
         audio = Mock()
         engines = {"edge-tts": Mock(side_effect=edge), "voicevox": Mock(side_effect=voicevox)}
-        with patch("voice_assistant.tts._ENGINES", engines):
+        with patch("tetra_ai.tts._ENGINES", engines):
             result, _ = capture(Speaker(config, audio).speak, "こんにちは")
         return result, engines, audio
 
@@ -252,7 +252,7 @@ class WorkerTest(unittest.TestCase):
 class LazyImportTest(unittest.TestCase):
     def test_importing_does_not_load_heavy_packages(self):
         code = (
-            "import sys, voice_assistant.__main__\n"
+            "import sys, tetra_ai.__main__\n"
             "heavy = {'numpy', 'sounddevice', 'soundfile', 'openwakeword', 'faster_whisper',"
             " 'edge_tts', 'pystray', 'PIL'}\n"
             "sys.exit(', '.join(heavy & set(sys.modules)) or 0)"

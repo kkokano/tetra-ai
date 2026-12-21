@@ -37,7 +37,7 @@ keep_alive = "30m"
 [audio]
 # マイクとスピーカー。""なら既定のデバイス。
 # 番号（例: 1）か名前の一部（例: "USB Microphone, MME"）で指定できます。
-# 一覧は uv run voice-assistant --list-devices で確認できます
+# 一覧は uv run tetra-ai --list-devices で確認できます
 input_device = ""
 output_device = ""
 # この音量（0〜1）未満を無音とみなします。

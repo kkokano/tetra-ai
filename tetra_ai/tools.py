@@ -25,7 +25,7 @@ import urllib3.util.connection
 
 from .config import ToolsConfig
 
-USER_AGENT = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) voice-assistant/0.1"
+USER_AGENT = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) tetra-ai/0.1"
 GEOCODING_URL = "https://geocoding-api.open-meteo.com/v1/search"
 FORECAST_URL = "https://api.open-meteo.com/v1/forecast"
 DUCKDUCKGO_URL = "https://html.duckduckgo.com/html/"

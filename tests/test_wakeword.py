@@ -4,8 +4,8 @@ from unittest.mock import Mock
 
 import numpy as np
 
-from voice_assistant.config import WakewordConfig
-from voice_assistant.wakeword import CONFIRM_BLOCKS, SETTLE_BLOCKS, WakewordDetector, _plain, model_path
+from tetra_ai.config import WakewordConfig
+from tetra_ai.wakeword import CONFIRM_BLOCKS, SETTLE_BLOCKS, WakewordDetector, _plain, model_path
 
 
 def make_detector(scores, transcribe=None, **config):

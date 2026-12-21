@@ -7,8 +7,8 @@ from unittest.mock import Mock, patch
 import requests
 
 from tests.helpers import FakeResponse
-from voice_assistant.config import OllamaConfig
-from voice_assistant.ollama_client import OllamaClient, OllamaError
+from tetra_ai.config import OllamaConfig
+from tetra_ai.ollama_client import OllamaClient, OllamaError
 
 
 def answer(text):
@@ -42,7 +42,7 @@ class OllamaClientTest(unittest.TestCase):
                 raise response
             return response
 
-        with patch("voice_assistant.ollama_client.requests.post", side_effect=post):
+        with patch("tetra_ai.ollama_client.requests.post", side_effect=post):
             self.reply = self.client.chat(self.messages, self.toolbox)
         return self.reply.text, sent
 
@@ -148,7 +148,7 @@ class OllamaClientTest(unittest.TestCase):
                 self.chat(response)
 
     def test_check(self):
-        get = "voice_assistant.ollama_client.requests.get"
+        get = "tetra_ai.ollama_client.requests.get"
         with patch(get, return_value=FakeResponse({"models": [{"name": "gemma4:12b-it-qat"}]})):
             self.assertIsNone(self.client.check())
         with patch(get, return_value=FakeResponse({"models": []})):

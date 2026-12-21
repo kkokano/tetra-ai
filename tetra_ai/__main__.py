@@ -17,7 +17,7 @@ from .wakeword import WakewordError
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        prog="voice-assistant", description="日本語音声アシスタント「テトラ」"
+        prog="tetra-ai", description="日本語音声アシスタント「テトラ」"
     )
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--text", action="store_true", help="マイクを使わず文字で対話する（動作確認用）")

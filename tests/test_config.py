@@ -7,8 +7,8 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from voice_assistant.__main__ import main
-from voice_assistant.config import (
+from tetra_ai.__main__ import main
+from tetra_ai.config import (
     DEFAULT_CONFIG_PATHS,
     Config,
     ConfigError,
@@ -75,8 +75,8 @@ class ConfigTest(unittest.TestCase):
             current = Path(folder).resolve() / "current.toml"
             repository = Path(folder).resolve() / "repository.toml"
             with (
-                patch("voice_assistant.config.DEFAULT_CONFIG_PATHS", (current, repository)),
-                patch("voice_assistant.__main__.Assistant"),
+                patch("tetra_ai.config.DEFAULT_CONFIG_PATHS", (current, repository)),
+                patch("tetra_ai.__main__.Assistant"),
             ):
 
                 def start() -> str:

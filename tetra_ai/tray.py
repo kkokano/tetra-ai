@@ -106,7 +106,7 @@ def run_tray(name: str, target: Callable[[threading.Event], None]) -> None:
 
         worker = Worker(target, on_error, refresh)
         icon = pystray.Icon(
-            "voice-assistant",
+            "tetra-ai",
             _create_image(False),
             name,
             menu=pystray.Menu(

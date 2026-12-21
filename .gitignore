@@ -20,7 +20,7 @@ config.toml
 models/
 *.onnx
 # このアプリ用に学習して同梱した呼びかけのモデルは管理する
-!voice_assistant/wakewords/*.onnx
+!tetra_ai/wakewords/*.onnx
 *.tflite
 *.gguf
 *.safetensors
