@@ -1,11 +1,13 @@
+import tempfile
 import threading
 import unittest
+from pathlib import Path
 from unittest.mock import Mock
 
 import numpy as np
 
 from tetra_ai.config import WakewordConfig
-from tetra_ai.wakeword import CONFIRM_BLOCKS, SETTLE_BLOCKS, WakewordDetector, _plain, model_path
+from tetra_ai.wakeword import CONFIRM_BLOCKS, SETTLE_BLOCKS, WakewordDetector, _drop_half_downloads, _plain, model_path
 
 
 def make_detector(scores, transcribe=None, **config):
@@ -19,6 +21,14 @@ def make_detector(scores, transcribe=None, **config):
 
 
 class WakewordTest(unittest.TestCase):
+    def test_half_download_is_fetched_again(self):
+        with tempfile.TemporaryDirectory() as name:
+            folder = Path(name)
+            for file in ("whole.tflite", "whole.onnx", "half.tflite", "vad.onnx"):
+                (folder / file).touch()
+            _drop_half_downloads(folder)
+            self.assertEqual({p.name for p in folder.iterdir()}, {"whole.tflite", "whole.onnx", "vad.onnx"})
+
     def test_returns_at_once_without_confirm_words(self):
         transcribe = Mock()
         detector, audio = make_detector([0.1, 0.9, 0.1], transcribe, confirm_words=[])

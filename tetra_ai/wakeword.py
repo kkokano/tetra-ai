@@ -51,6 +51,16 @@ def _plain(text: str) -> str:
     return re.sub(r"[\sー〜~、。，．,.!！?？・「」『』\-]", "", text)
 
 
+def _drop_half_downloads(folder: Path) -> None:
+    """前回のダウンロードが途中で切れていたら、取り直せるようにする。
+
+    openWakeWordは .tflite があると、対になる .onnx がなくても、ダウンロード済みとみなす。
+    """
+    for model in folder.glob("*.tflite"):
+        if not model.with_suffix(".onnx").exists():
+            model.unlink()
+
+
 class WakewordError(Exception):
     """ウェイクワード検出を準備できないときの例外。"""
 
@@ -73,11 +83,13 @@ class WakewordDetector:
         if is_file and not Path(name).is_file():
             raise WakewordError(f"ウェイクワードのモデルが見つかりません: {name}")
         try:
+            import openwakeword
             from openwakeword.model import Model
             from openwakeword.utils import download_models
 
             # 自作モデルでも共通の特徴抽出モデルが要るので、既製モデルを1つ指定して取得する。
             # 取得済みのファイルは再ダウンロードされない。
+            _drop_half_downloads(Path(openwakeword.__file__).parent / "resources" / "models")
             download_models(model_names=["hey_jarvis" if is_file else name])
             # tfliteはWindowsで使えないため、onnxを明示する
             self._model = Model(wakeword_models=[name], inference_framework="onnx")
