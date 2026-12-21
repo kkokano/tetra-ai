@@ -113,27 +113,29 @@ tetra autostart on
 
 ## VOICEVOXを使う場合（任意）
 
-読み上げもPC内で行いたい場合に使います。
+読み上げもPC内で行いたい場合に使います。画面のない「VOICEVOX ENGINE」のCPU版を、WSLの中に入れます。約2GBをダウンロードし、作業中は約6GBの空きが必要です。GPUは使いません。
 
-1. [VOICEVOXの公式サイト](https://voicevox.hiroshiba.jp/)からインストールします。
-2. VOICEVOXを起動します。テトラを使う間は起動したままにしてください。
-3. WSLからWindows側のVOICEVOXにつながるようにします。Windowsのユーザーフォルダ（`%USERPROFILE%`）にある `.wslconfig` に次を書き、PowerShellで `wsl --shutdown` を実行します。ファイルがなければ作ります。
+1. 次を実行して、ダウンロードと展開をします。
 
-   ```ini
-   [wsl2]
-   networkingMode=mirrored
+   ```bash
+   mkdir -p ~/.cache/voicevox-download && cd ~/.cache/voicevox-download
+   F=voicevox_engine-linux-cpu-x64-0.26.2
+   curl -fL -O "https://github.com/VOICEVOX/voicevox_engine/releases/download/0.26.2/$F.001.vvppp"
+   curl -fL -O "https://github.com/VOICEVOX/voicevox_engine/releases/download/0.26.2/$F.002.vvppp"
+   cat $F.001.vvppp $F.002.vvppp > engine.zip
+   python3 -m zipfile -e engine.zip ~/.local/voicevox
+   chmod +x ~/.local/voicevox/run
+   cd ~ && rm -r ~/.cache/voicevox-download
    ```
 
-4. `config.toml` の `[tts]` を次のように変更します。
+2. `config.toml` の `[tts]` を次のように変更します。
 
    ```toml
    [tts]
    engine = "voicevox"
    ```
 
-5. テトラを起動し直します。
-
-WSLからVOICEVOXを使う動作は、まだ確認していません。
+3. テトラを起動し直します。VOICEVOXは `tetra` と一緒に起動し、終わると一緒に止まります。
 
 声を変えるには、VOICEVOXの起動中にブラウザで `http://localhost:50021/speakers` を開き、使いたい声の `id` を `voicevox_speaker` に設定します。話す速さは `voicevox_speed` で変えられます。
 

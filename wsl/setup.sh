@@ -70,6 +70,7 @@ cat <<'END'
 
 準備ができました。ターミナルを一度閉じて開き直してから、次の順に試してください。
   tetra --text          文字で話す
+  tetra --chat          ブラウザの画面で、文字で話す
   tetra --no-wake       Enterキーを押して、声で話す
   tetra                 「ヘイ、テトラ」と呼びかけて話す
   tetra autostart on    Windowsにサインインしたら自動で待ち受ける

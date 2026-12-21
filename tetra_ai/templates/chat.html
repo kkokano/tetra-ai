@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ name }}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='chat.css') }}">
+  <script src="{{ url_for('static', filename='chat.js') }}" defer></script>
+</head>
+<body data-name="{{ name }}">
+  <header>
+    <h1>{{ name }}</h1>
+    <p id="status" role="status"></p>
+    <nav>
+      <button type="button" data-show="talk" aria-pressed="true">会話</button>
+      <button type="button" data-show="check" aria-pressed="false">確かめたいこと <span id="count" hidden></span></button>
+      <button type="button" data-show="memory" aria-pressed="false">覚えていること</button>
+    </nav>
+  </header>
+  <main data-view="talk">
+    <section class="talk" aria-label="会話">
+      <div id="thread" tabindex="0" aria-live="polite"></div>
+      <form id="composer">
+        <textarea id="message" rows="1" maxlength="2000" aria-label="{{ name }}に話す" placeholder="{{ name }}に話す"></textarea>
+        <button class="primary">送る</button>
+      </form>
+      <p class="hint">Enterで送信、Shift＋Enterで改行。「今の話は忘れて」で、直前の話を消せます。</p>
+    </section>
+    <section class="side check" aria-label="確かめたいこと">
+      <div class="head">
+        <h2>確かめたいこと</h2>
+        <button type="button" id="review">記録を見直す</button>
+      </div>
+      <p class="hint">行動だけで好みを決めつけないように、理由を聞きます。答えはあとから変えられます。</p>
+      <div id="waiting"></div>
+      <h2 class="later">答えたこと</h2>
+      <div id="answered"></div>
+    </section>
+    <section class="side memory" aria-label="覚えていること">
+      <h2>本人の言葉</h2>
+      <ul id="words"></ul>
+      <h2>したことの記録</h2>
+      <ul id="actions"></ul>
+      <h2>Googleとの接続</h2>
+      <div id="google"></div>
+      <p class="hint">記録はこのPCの中だけに保存します。</p>
+    </section>
+  </main>
+</body>
+</html>

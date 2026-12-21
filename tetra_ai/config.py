@@ -121,6 +121,20 @@ class TrayConfig:
 
 
 @dataclass
+class MemoryConfig:
+    enabled: bool = True
+    folder: str = ""  # 空文字なら ~/.local/share/tetra
+    history_hours: float = 6.0  # この時間より前の会話は、続きとして扱わない
+    voice_question: bool = True  # 話した内容について、声で理由を聞いてよいか
+
+
+@dataclass
+class ChatConfig:
+    enabled: bool = True
+    port: int = 5002
+
+
+@dataclass
 class Config:
     assistant: AssistantConfig = field(default_factory=AssistantConfig)
     ollama: OllamaConfig = field(default_factory=OllamaConfig)
@@ -130,6 +144,8 @@ class Config:
     tts: TtsConfig = field(default_factory=TtsConfig)
     tools: ToolsConfig = field(default_factory=ToolsConfig)
     tray: TrayConfig = field(default_factory=TrayConfig)
+    memory: MemoryConfig = field(default_factory=MemoryConfig)
+    chat: ChatConfig = field(default_factory=ChatConfig)
 
 
 # 選択肢が決まっている項目
@@ -153,6 +169,8 @@ _POSITIVE = {
     "tools.timeout_seconds",
     "tools.news_count",
     "tools.search_count",
+    "memory.history_hours",
+    "chat.port",
 }
 
 

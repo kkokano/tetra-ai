@@ -15,6 +15,22 @@ history_turns = 10
 # 短く、話し言葉で答えてください。
 # """
 
+[memory]
+# 会話を保存し、話した内容から本人のことを覚えるか。falseにすると、終了したときに会話を忘れます
+enabled = true
+# 保存する場所。空なら ~/.local/share/tetra（このPCの中だけに残ります）
+folder = ""
+# この時間（時間単位）より前の会話は、続きとして扱いません
+history_hours = 6.0
+# 話した内容について、その場で声で理由を聞いてよいか。falseでも、チャット画面で答えられます
+voice_question = true
+
+[chat]
+# ブラウザのチャット画面を使うか（このPCからだけ開けます）
+enabled = true
+# 開く番号。http://localhost:5002 になります
+port = 5002
+
 [ollama]
 # OllamaのURL
 url = "http://localhost:11434"

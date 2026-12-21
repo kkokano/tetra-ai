@@ -138,6 +138,18 @@ class OllamaClient:
         # ツールの回数が上限に達したら、ツールなしで手持ちの情報から答えさせる
         return self._reply(messages, new, self._request([*messages, *new], None))
 
+    def decide(self, prompt: str, properties: dict[str, Any], temperature: float = 0) -> dict[str, Any]:
+        """決めた項目だけを、決めた形で答えさせる。会話ではなく、記憶の整理に使う。"""
+        form = {"type": "object", "properties": properties, "required": list(properties)}
+        message = self._request([{"role": "user", "content": prompt}], None, form, temperature)
+        try:
+            result = json.loads(message.get("content") or "")
+            if any(key not in result for key in properties):
+                raise ValueError
+        except (ValueError, TypeError) as e:
+            raise OllamaError("AIの答えを読み取れませんでした。もう一度試してください。") from e
+        return result
+
     def _unfinished(
         self, messages: list[dict[str, Any]], new: list[dict[str, Any]], draft: str
     ) -> dict[str, Any] | None:
@@ -247,6 +259,7 @@ class OllamaClient:
         messages: list[dict[str, Any]],
         tools: list[dict[str, Any]] | None,
         answer_format: dict[str, Any] | None = None,
+        format_temperature: float = 0,
     ) -> dict[str, Any]:
         payload: dict[str, Any] = {
             "model": self.config.model,
@@ -263,7 +276,7 @@ class OllamaClient:
             payload["think"] = self.config.think
         if answer_format:  # 決まった形のJSONで、毎回同じ判定をさせる
             payload |= {"format": answer_format, "think": False}
-            payload["options"] = {**payload["options"], "temperature": 0}
+            payload["options"] = {**payload["options"], "temperature": format_temperature}
 
         response = self._post(payload)
         if response.status_code == 400 and self._send_think and "think" in response.text.lower():
