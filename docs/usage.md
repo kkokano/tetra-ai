@@ -86,6 +86,7 @@ nano ~/tetra-ai/config.toml
 | `[wakeword]` | `confirm_words` | `["てとら", ...]` | 反応したとき、直前の音声の文字起こしに含まれるかを確かめる言葉。空なら確かめない |
 | `[wakeword]` | `confirm_hint` | `"テトラ"` | 確かめるときに文字起こしへ渡す、呼びかけの書き方 |
 | `[stt]` | `device` | `"cuda"` | 文字起こしに使う装置。`"cuda"` か `"cpu"` |
+| `[stt]` | `release_minutes` | `5.0` | 最後に使ってからこの分数がたつと、文字起こしのモデルを降ろしてメモリを空ける |
 | `[tts]` | `engine` | `"edge-tts"` | 読み上げの方法。`"edge-tts"` か `"voicevox"` |
 | `[tools]` | `default_location` | `"東京"` | 場所を言わずに天気を聞いたときの地域 |
 | `[tray]` | `enabled` | `true` | タスクトレイに常駐するか。WSLでは使えないので `false` にする |

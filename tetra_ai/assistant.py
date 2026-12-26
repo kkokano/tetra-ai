@@ -186,14 +186,14 @@ class Assistant:
         """stopが指示されるまで、呼びかけ→録音→回答を繰り返す。"""
         self._check_llm()
         print("音声モデルを準備しています（初回はダウンロードに数分かかることがあります）...")
-        self.stt.load()
+        self.stt.prepare()
         if use_wakeword:
             self.wakeword.load()
 
         while not stop.is_set():
             if not self._wait_for_call(stop, use_wakeword):
                 return
-            self._handle_one_turn(stop)
+            self._handle_one_turn(stop, use_wakeword)
             if once:
                 return
 
@@ -207,7 +207,8 @@ class Assistant:
             return False
         return text.strip().lower() not in EXIT_WORDS
 
-    def _handle_one_turn(self, stop: threading.Event) -> None:
+    def _handle_one_turn(self, stop: threading.Event, use_wakeword: bool = False) -> None:
+        self.stt.load_later()  # 待っている間はGPUを空けてあるので、話を聞いている間に載せる
         try:
             self.audio.beep(stop)
         except AudioError as e:
@@ -218,6 +219,11 @@ class Assistant:
             return
         if samples is None:
             print("声が聞こえませんでした。")
+            self.stt.release()
+            return
+        if use_wakeword and not self.wakeword.confirm():
+            print("呼びかけではなかったので、待ちに戻ります。")
+            self.stt.release()
             return
 
         text = self.stt.transcribe(samples)

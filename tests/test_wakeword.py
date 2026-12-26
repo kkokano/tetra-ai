@@ -34,27 +34,31 @@ class WakewordTest(unittest.TestCase):
         detector, audio = make_detector([0.1, 0.9, 0.1], transcribe, confirm_words=[])
         self.assertTrue(detector.wait(audio, threading.Event()))
         self.assertEqual(detector._model.predict.call_count, 2)
+        self.assertTrue(detector.confirm())
         transcribe.assert_not_called()
 
-    def test_confirms_only_after_model_reacts(self):
+    def test_reacts_first_and_confirms_later(self):
         transcribe = Mock(return_value="ヘイ、テトラ。")
         scores = [0.0] * 40 + [0.4] + [0.0] * 20
         detector, audio = make_detector(
             scores, transcribe, threshold=0.2, confirm_words=["テトラ", "てとら"], confirm_hint="ヘイ、テトラ。"
         )
         self.assertTrue(detector.wait(audio, threading.Event()))
+        transcribe.assert_not_called()  # 文字起こしのモデルを待たずに、すぐ合図を鳴らせる
+        self.assertTrue(detector.confirm())
         transcribe.assert_called_once()
         samples, hint = transcribe.call_args.args
         self.assertEqual(len(samples), CONFIRM_BLOCKS * 1280)
         self.assertEqual(hint, "ヘイ、テトラ。")
         self.assertEqual(detector._model.predict.call_count, 41 + SETTLE_BLOCKS)
 
-    def test_ignores_other_words_and_keeps_waiting(self):
-        transcribe = Mock(side_effect=["平日は無理", "ヘイテトラ"])
-        scores = [0.9] + [0.0] * 20 + [0.9] + [0.0] * 20
-        detector, audio = make_detector(scores, transcribe, confirm_words=["テトラ", "てとら"])
+    def test_other_words_are_not_a_call(self):
+        detector, audio = make_detector(
+            [0.9] + [0.0] * 20, Mock(return_value="平日は無理"), confirm_words=["テトラ", "てとら"]
+        )
         self.assertTrue(detector.wait(audio, threading.Event()))
-        self.assertEqual(transcribe.call_count, 2)
+        self.assertFalse(detector.confirm())
+        self.assertIsNone(detector._call)  # 確かめた音は残さない
 
     def test_silence_is_never_transcribed(self):
         transcribe = Mock()

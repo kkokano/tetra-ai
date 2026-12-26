@@ -89,6 +89,7 @@ class SttConfig:
     compute_type: str = "float16"
     cpu_model: str = "small"
     cpu_compute_type: str = "int8"
+    release_minutes: float = 5.0  # 最後に使ってからこの時間がたったら、モデルを降ろしてメモリを空ける
 
 
 @dataclass
@@ -165,6 +166,7 @@ _POSITIVE = {
     "audio.silence_seconds",
     "audio.start_timeout_seconds",
     "audio.max_seconds",
+    "stt.release_minutes",
     "tts.timeout_seconds",
     "tools.timeout_seconds",
     "tools.news_count",

@@ -113,7 +113,18 @@ class VoiceModeTest(unittest.TestCase):
         stop = threading.Event()
         capture(assistant.run_voice, stop, once=True)
         assistant.wakeword.wait.assert_called_once()
+        assistant.stt.load.assert_not_called()  # 待っている間は、モデルを載せない
+        assistant.stt.load_later.assert_called_once()
         assistant.speaker.speak.assert_called_once_with("答えこんにちは", stop)
+
+    def test_false_call_is_dropped_without_transcription(self):
+        assistant = make_assistant()
+        assistant.wakeword.confirm.return_value = False
+        capture(assistant.run_voice, threading.Event(), once=True)
+        assistant.stt.transcribe.assert_not_called()
+        assistant.llm.chat.assert_not_called()
+        assistant.speaker.speak.assert_not_called()
+        assistant.stt.release.assert_called_once()
 
     def test_no_voice_skips_transcription(self):
         assistant = make_assistant()
@@ -122,6 +133,7 @@ class VoiceModeTest(unittest.TestCase):
             capture(assistant.run_voice, threading.Event(), use_wakeword=False, once=True)
         assistant.wakeword.load.assert_not_called()
         assistant.stt.transcribe.assert_not_called()
+        assistant.stt.release.assert_called_once()
 
     def test_stop_while_recording(self):
         assistant = make_assistant()

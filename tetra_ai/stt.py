@@ -1,9 +1,14 @@
-"""faster-whisperによる文字起こし。処理はすべてこのPCの中で行う。"""
+"""faster-whisperによる文字起こし。処理はすべてこのPCの中で行う。
+
+待っている間はGPUを空けておき、呼ばれたときにモデルを載せて、しばらく使わなければ降ろす。
+"""
 
 from __future__ import annotations
 
+import ctypes
 import importlib.util
 import os
+import threading
 from ctypes.util import find_library
 from pathlib import Path
 from typing import Any
@@ -38,16 +43,76 @@ def _missing_cuda_dlls() -> list[str]:
     return [name for name in _CUDA_DLLS if find_library(name) is None]
 
 
+def _return_memory() -> None:
+    """使い終わったメモリをOSに返す。Linuxでは、解放しても1GB以上がアプリに残ることがある。"""
+    if os.name == "posix":
+        trim = getattr(ctypes.CDLL(None), "malloc_trim", None)
+        if trim:
+            trim(0)
+
+
 class SpeechToText:
     def __init__(self, config: SttConfig) -> None:
         self.config = config
         self._model: Any = None
         self._on_gpu = False
+        self._lock = threading.RLock()  # 読み込み、文字起こし、降ろすことを、同時に行わない
+        self._timer: threading.Timer | None = None
+
+    def prepare(self) -> None:
+        """モデルのファイルだけを用意し、GPUにはまだ載せない。初回だけダウンロードする。"""
+        try:
+            import ctranslate2
+            from faster_whisper.utils import download_model
+
+            gpu = self.config.device == "cuda" and not _missing_cuda_dlls() and ctranslate2.get_cuda_device_count()
+            name = self.config.model if gpu else self.config.cpu_model
+            if not os.path.isdir(name):
+                download_model(name)
+        except Exception as e:
+            raise SttError(
+                f"文字起こしのモデルを用意できません: {e}\n"
+                "初回はインターネット接続が必要です。"
+            ) from e
 
     def load(self) -> None:
-        """モデルを読み込む。初回だけモデルファイルをダウンロードする。"""
-        if self._model is not None:
-            return
+        """モデルを読み込む。使うたびに、降ろすまでの時間を数え直す。"""
+        with self._lock:
+            self._restart_timer()
+            if self._model is None:
+                self._load()
+
+    def load_later(self) -> None:
+        """話を聞いている間に、裏で読み込む。失敗したら、文字にするときにもう一度試して知らせる。"""
+
+        def run() -> None:
+            try:
+                self.load()
+            except SttError:
+                pass
+
+        threading.Thread(target=run, daemon=True).start()
+
+    def release(self) -> None:
+        """モデルを降ろして、GPUのメモリを空ける。次に使うときは読み込み直す。"""
+        with self._lock:
+            if self._timer:
+                self._timer.cancel()
+                self._timer = None
+            if self._model is not None:
+                self._model.model.unload_model()
+                self._model = None
+                self._on_gpu = False
+                _return_memory()
+
+    def _restart_timer(self) -> None:
+        if self._timer:
+            self._timer.cancel()
+        self._timer = threading.Timer(self.config.release_minutes * 60, self.release)
+        self._timer.daemon = True
+        self._timer.start()
+
+    def _load(self) -> None:
         if self.config.device == "cuda":
             missing = _missing_cuda_dlls()
             if not missing:
@@ -80,7 +145,11 @@ class SpeechToText:
 
     def transcribe(self, samples: Any) -> str:
         """16kHz・float32の音声を文字にする。聞き取れなければ空文字を返す。"""
-        self.load()
+        with self._lock:
+            self.load()
+            return self._transcribe(samples)
+
+    def _transcribe(self, samples: Any) -> str:
         try:
             return self._run(samples)
         except Exception as e:
@@ -96,19 +165,20 @@ class SpeechToText:
 
     def transcribe_call(self, samples: Any, hint: str) -> str:
         """呼びかけの確認用。短い音声を、呼びかけの書き方をヒントにして手早く文字にする。"""
-        self.load()
-        try:
-            segments, _info = self._model.transcribe(
-                samples,
-                language=self.config.language or None,
-                beam_size=1,
-                initial_prompt=hint or None,
-                without_timestamps=True,
-                condition_on_previous_text=False,
-            )
-            return "".join(segment.text for segment in segments).strip()
-        except Exception as e:
-            raise SttError(f"呼びかけを確かめられません: {e}") from e
+        with self._lock:
+            self.load()
+            try:
+                segments, _info = self._model.transcribe(
+                    samples,
+                    language=self.config.language or None,
+                    beam_size=1,
+                    initial_prompt=hint or None,
+                    without_timestamps=True,
+                    condition_on_previous_text=False,
+                )
+                return "".join(segment.text for segment in segments).strip()
+            except Exception as e:
+                raise SttError(f"呼びかけを確かめられません: {e}") from e
 
     def _run(self, samples: Any) -> str:
         segments, _info = self._model.transcribe(

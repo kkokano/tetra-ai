@@ -6,6 +6,8 @@
   ファイルへの保存も、外部への送信もしない。
 - confirm_words を設定したときは、直近の約2.5秒だけをメモリに置き、モデルが反応したときに限って
   このPCの中で文字にして確かめる。文字は確認だけに使い、表示も保存もしない。
+- 確かめるのは、続けて話す声を録ったあと。文字起こしのモデルを、呼ばれてから読み込むため。
+  呼びかけでなかったときは、録った声を文字にせずに捨てる。
 """
 
 from __future__ import annotations
@@ -73,6 +75,7 @@ class WakewordDetector:
         self.config = config
         self._transcribe = transcribe if config.confirm_words else None
         self._model: Any = None
+        self._call: deque[Any] | None = None  # 反応した直前の音。confirm() で確かめたら捨てる
 
     def load(self) -> None:
         """モデルを読み込む。初回だけモデルファイルをダウンロードする。"""
@@ -100,12 +103,16 @@ class WakewordDetector:
             ) from e
 
     def wait(self, audio: AudioIO, stop: threading.Event) -> bool:
-        """ウェイクワードが聞こえるまで待つ。検出したらTrue、停止指示ならFalse。"""
+        """ウェイクワードらしい音が聞こえるまで待つ。反応したらTrue、停止指示ならFalse。
+
+        本当に呼びかけだったかは、あとで confirm() で確かめる。
+        """
         self.load()
         self._reset()
+        self._call = None
         blocks = audio.microphone_blocks(stop)
         recent: deque[Any] = deque(maxlen=CONFIRM_BLOCKS)
-        settle = 0  # 確かめるまでの残りブロック数。0なら反応を待っている
+        settle = 0  # 言い終わりまでの残りブロック数。0なら反応を待っている
         try:
             for block in blocks:
                 scores = self._model.predict(block)
@@ -117,13 +124,19 @@ class WakewordDetector:
                 recent.append(block.copy())
                 if settle:
                     settle -= 1
-                    if settle == 0 and self._is_called(recent):
+                    if settle == 0:
+                        self._call = recent
                         return True
                 elif heard:
                     settle = SETTLE_BLOCKS
         finally:
             blocks.close()  # マイクをすぐに解放する
         return False
+
+    def confirm(self) -> bool:
+        """反応した音が、本当に呼びかけだったかを確かめる。confirm_words が空なら、いつもTrue。"""
+        recent, self._call = self._call, None
+        return recent is None or self._is_called(recent)
 
     def _is_called(self, recent: deque[Any]) -> bool:
         """直前の音声を文字にして、呼びかけの言葉が含まれるかを見る。"""

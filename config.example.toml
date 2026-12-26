@@ -94,6 +94,8 @@ compute_type = "float16"
 # CPUで使うモデルと計算精度（tiny、base、small、medium の順に正確で遅くなります）
 cpu_model = "small"
 cpu_compute_type = "int8"
+# モデルは、呼ばれたときに読み込みます。最後に使ってからこの分数がたつと、降ろしてメモリを空けます
+release_minutes = 5.0
 
 [tts]
 # "edge-tts"（準備不要。回答の文章がMicrosoftのサーバーに送られます）か
